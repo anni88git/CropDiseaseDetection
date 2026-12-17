@@ -100,18 +100,20 @@ def _get_groq_key():
 
 GROQ_API_KEY = _get_groq_key()
 
-# --- CORS: allow the Vercel frontend URL ---
-# Set FRONTEND_URL env var in Render to your Vercel domain, e.g. https://ksetrin.vercel.app
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
-ALLOWED_ORIGINS = ["*"]
+# --- CORS: allow Vercel frontend URLs, local dev, and optional FRONTEND_URL ---
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "").strip()
+ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:5500",
+    "http://127.0.0.1:8080",
+]
 if FRONTEND_URL:
-    ALLOWED_ORIGINS = [
-        FRONTEND_URL,
-        FRONTEND_URL.rstrip("/"),
-        "http://localhost:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5500",
-    ]
+    for origin in FRONTEND_URL.split(","):
+        cleaned = origin.strip().rstrip("/")
+        if cleaned and cleaned not in ALLOWED_ORIGINS:
+            ALLOWED_ORIGINS.append(cleaned)
 
 app = FastAPI(title="Ksetrin Crop Disease Detection API", version="3.0.0")
 
@@ -120,12 +122,13 @@ async def startup_event():
     print("[Ksetrin] Fast inference routed to Hugging Face Space (https://ruougishiki-cropdiseasedetection.hf.space)")
     key_status = f"{GROQ_API_KEY[:8]}..." if GROQ_API_KEY else "NOT SET"
     print(f"[Ksetrin] Groq API key status: {key_status}")
-    print(f"[Ksetrin] CORS allowed origins: {ALLOWED_ORIGINS}")
+    print(f"[Ksetrin] CORS allowed origins: {ALLOWED_ORIGINS} + *.vercel.app")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
+    allow_origin_regex=r"^https://.*\.vercel\.app$|^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
