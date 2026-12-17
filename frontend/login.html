@@ -910,6 +910,10 @@
         if (siEmail) siEmail.value = savedEmail;
       }
       requestAnimationFrame(syncAuthTabIndicator);
+      // Pre-warm Render backend while user is on login page
+      if (window.location.protocol !== 'file:') {
+        fetch('https://cropdiseasedetection-1-fqro.onrender.com/ping', { cache: 'no-store' }).catch(() => {});
+      }
     });
     window.addEventListener('resize', syncAuthTabIndicator);
 

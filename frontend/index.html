@@ -1606,7 +1606,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <div class="engine-status-pill">
+        <div class="engine-status-pill" onclick="checkBackendHealth(true)" style="cursor:pointer;" title="Click to re-check Render backend">
           <div class="engine-status-left">
             <span class="status-dot-sm" id="api-status-dot"></span>
             <span id="api-status-text" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Connecting API...</span>
@@ -2303,16 +2303,17 @@
       }
     }
 
-    /* ── Render Backend Telemetry & Keep-Alive ── */
-    async function checkBackendHealth(showFeedback = false) {
+    /* ── Render Backend Telemetry & Keep-Alive (with Cold-Start Auto-Retry) ── */
+    let healthRetryTimer = null;
+    async function checkBackendHealth(showFeedback = false, attempt = 1) {
+      clearTimeout(healthRetryTimer);
       if (window.location.protocol === 'file:' && !showFeedback) {
         updateStatusIndicators('online', 'Local Dev', 'local');
         return;
       }
-      const dotSide = document.getElementById('api-status-dot');
       const txtSide = document.getElementById('api-status-text');
       const pingOut = document.getElementById('profile-ping-result');
-      if (txtSide) txtSide.textContent = 'Waking Render...';
+      if (txtSide) txtSide.textContent = attempt > 1 ? `Waking (${attempt}/10)...` : 'Waking Render...';
       if (pingOut && showFeedback) pingOut.textContent = 'Pinging...';
 
       const t0 = performance.now();
@@ -2324,9 +2325,15 @@
         if (pingOut) pingOut.textContent = `Online (${ms}ms)`;
         if (showFeedback) KsetrinUI.showToast(`Backend responded in ${ms}ms`, 'success');
       } catch (err) {
-        updateStatusIndicators('offline', 'Render Standby', 'retry');
-        if (pingOut) pingOut.textContent = 'Sleeping / Error';
-        if (showFeedback) KsetrinUI.showToast('Render backend is still waking up. Try again in 15s.', 'warning');
+        if (attempt < 10) {
+          updateStatusIndicators('waking', `Waking (${attempt}/10)...`, 'wait');
+          if (pingOut) pingOut.textContent = `Waking (${attempt}/10)...`;
+          healthRetryTimer = setTimeout(() => checkBackendHealth(false, attempt + 1), 4000);
+        } else {
+          updateStatusIndicators('offline', 'Render Standby', 'retry');
+          if (pingOut) pingOut.textContent = 'Sleeping / Error';
+          if (showFeedback) KsetrinUI.showToast('Render backend is still waking up. Click status pill to retry.', 'warning');
+        }
       }
     }
 
@@ -2334,7 +2341,7 @@
       const dots = [document.getElementById('api-status-dot'), document.getElementById('mobile-api-dot')];
       dots.forEach(d => {
         if (!d) return;
-        d.className = 'status-dot-sm ' + (state === 'online' ? 'online' : 'offline');
+        d.className = 'status-dot-sm' + (state === 'online' ? ' online' : (state === 'offline' ? ' offline' : ''));
       });
       const txt = document.getElementById('api-status-text');
       const lat = document.getElementById('api-latency');
